@@ -1,0 +1,683 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🧪 ELEMENT LAB</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Noto+Sans+KR:wght@300;400;700&display=swap');
+:root{--bg:#050810;--surface:rgba(255,255,255,.04);--border:rgba(255,255,255,.08);
+  --text:#e8edf5;--muted:rgba(232,237,245,.4);
+  --cyan:#00c8ff;--gold:#ffd166;--green:#06ffa5;--red:#ff6b6b;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'JetBrains Mono','Noto Sans KR',monospace;
+  width:100vw;height:100vh;overflow:hidden;}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,200,255,.025)1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,200,255,.025)1px,transparent 1px);
+  background-size:48px 48px;}
+canvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;}
+#main-cv{z-index:10;}
+#lm-cv{z-index:20;transform:scaleX(-1);}
+#webcam{position:fixed;bottom:16px;right:16px;width:190px;height:143px;
+  object-fit:cover;transform:scaleX(-1);z-index:200;opacity:.7;border-radius:6px;}
+#lm-sm{position:fixed;bottom:16px;right:16px;width:190px;height:143px;
+  z-index:201;transform:scaleX(-1);border-radius:6px;}
+.cam-frame{position:fixed;bottom:16px;right:16px;width:190px;height:143px;
+  z-index:202;pointer-events:none;border:1px solid rgba(0,200,255,.2);border-radius:6px;}
+.cam-lbl{position:fixed;bottom:162px;right:16px;z-index:203;pointer-events:none;
+  font-size:8px;letter-spacing:2px;color:rgba(0,200,255,.4);}
+#hud{position:fixed;inset:0;z-index:100;pointer-events:none;}
+#top-bar{position:absolute;top:0;left:0;right:0;padding:14px 22px;
+  display:flex;align-items:center;justify-content:space-between;
+  background:linear-gradient(to bottom,rgba(5,8,16,.96),transparent);
+  border-bottom:1px solid var(--border);}
+.logo{font-size:13px;font-weight:700;letter-spacing:4px;color:var(--cyan);
+  text-shadow:0 0 14px rgba(0,200,255,.5);}
+.stats{display:flex;gap:24px;}
+.stat{text-align:center;}
+.stat-v{font-size:22px;font-weight:700;color:var(--cyan);
+  text-shadow:0 0 10px rgba(0,200,255,.5);display:block;line-height:1;}
+.stat-l{font-size:8px;letter-spacing:2px;color:var(--muted);margin-top:2px;}
+#gest-badge{font-size:10px;letter-spacing:1px;padding:4px 12px;
+  border:1px solid var(--border);border-radius:2px;color:var(--muted);
+  background:var(--surface);transition:all .2s;}
+#gest-badge.on{color:var(--cyan);border-color:rgba(0,200,255,.35);}
+#reactor{position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-54%);width:240px;height:240px;pointer-events:none;}
+.r-ring{position:absolute;inset:0;border-radius:50%;
+  border:1px solid rgba(0,200,255,.1);animation:rpulse 3s ease-in-out infinite;}
+.r-ring:nth-child(2){inset:24px;border-color:rgba(0,200,255,.07);animation-delay:.6s;}
+.r-ring:nth-child(3){inset:48px;border-color:rgba(0,200,255,.05);animation-delay:1.2s;}
+@keyframes rpulse{0%,100%{opacity:.4}50%{opacity:.9}}
+#reactor-label{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  text-align:center;font-size:9px;letter-spacing:3px;color:rgba(0,200,255,.25);line-height:2;}
+#reactor.active .r-ring{border-color:rgba(0,200,255,.4);}
+#reactor.ready .r-ring{border-color:rgba(6,255,165,.5);animation-duration:.6s;}
+#reactor-slots{position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-54%);width:240px;height:240px;
+  display:flex;align-items:center;justify-content:center;
+  gap:6px;pointer-events:none;z-index:105;}
+.slot-badge{font-size:18px;font-weight:700;padding:7px 12px;border-radius:5px;
+  border:1px solid;background:rgba(5,8,16,.88);backdrop-filter:blur(8px);
+  animation:bi .25s cubic-bezier(.34,1.56,.64,1);}
+@keyframes bi{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+.slot-plus{font-size:14px;color:var(--muted);}
+#result-pop{position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-54%) scale(.85);
+  text-align:center;opacity:0;pointer-events:none;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1);z-index:150;}
+#result-pop.show{opacity:1;transform:translate(-50%,-54%) scale(1);}
+#res-formula{font-size:clamp(30px,5vw,62px);font-weight:700;color:#fff;line-height:1;}
+#res-name{font-size:clamp(12px,2vw,20px);letter-spacing:4px;margin-top:8px;}
+#res-bar{width:80px;height:1px;margin:10px auto;}
+#res-desc{font-size:10px;color:var(--muted);letter-spacing:1px;max-width:290px;}
+#info-panel{position:absolute;top:80px;left:22px;width:208px;
+  background:rgba(5,8,16,.93);border:1px solid var(--border);
+  border-radius:8px;padding:14px;opacity:0;transition:opacity .25s;backdrop-filter:blur(12px);}
+#info-panel.show{opacity:1;}
+#info-sym{font-size:36px;font-weight:700;line-height:1;}
+#info-name-el{font-size:13px;font-weight:600;margin-top:4px;}
+#info-num{font-size:9px;color:var(--muted);letter-spacing:2px;margin-top:2px;}
+.info-div{height:1px;background:var(--border);margin:10px 0;}
+#info-prop{font-size:10px;color:var(--muted);line-height:2;}
+#gg{position:absolute;top:80px;right:220px;font-size:9px;letter-spacing:1px;
+  color:var(--muted);line-height:2.4;text-align:right;}
+.ggi{transition:color .2s;}
+.ggi.on{color:var(--cyan);}
+#elem-grid{position:absolute;bottom:0;left:0;right:0;padding:12px 22px 16px;
+  background:linear-gradient(to top,rgba(5,8,16,.97),transparent);
+  border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;}
+.grid-row{display:flex;gap:6px;justify-content:center;}
+.ecard{width:66px;height:70px;border:1px solid var(--border);border-radius:5px;
+  background:var(--surface);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;position:relative;
+  transition:all .15s;overflow:hidden;backdrop-filter:blur(8px);}
+.ecard::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(circle at 50% 0%,var(--ec,rgba(0,200,255,.08)) 0%,transparent 70%);opacity:.5;}
+.ecard.hov{border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.07);}
+.ecard.dragging{border-color:var(--ec,var(--cyan));
+  box-shadow:0 0 22px var(--ec,rgba(0,200,255,.4));transform:scale(1.08);opacity:.6;}
+.ecard.in-reactor{border-color:var(--ec,var(--cyan));
+  box-shadow:0 0 10px var(--ec,rgba(0,200,255,.3));}
+.enum{font-size:7px;color:var(--muted);position:absolute;top:4px;left:5px;}
+.esym{font-size:21px;font-weight:700;line-height:1;}
+.ename{font-size:8px;color:var(--muted);margin-top:3px;}
+.emass{font-size:6px;color:rgba(255,255,255,.18);position:absolute;bottom:3px;}
+/* 드래그 고스트 */
+#drag-ghost{position:fixed;z-index:300;pointer-events:none;
+  font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;
+  padding:9px 14px;border-radius:6px;border:2px solid;
+  background:rgba(5,8,16,.92);backdrop-filter:blur(10px);
+  transform:translate(-50%,-50%);opacity:0;transition:opacity .12s;
+  text-shadow:0 0 12px currentColor;box-shadow:0 0 18px rgba(0,0,0,.5);}
+#drag-ghost2{position:fixed;z-index:299;pointer-events:none;
+  font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:700;
+  padding:9px 14px;border-radius:6px;border:2px solid;
+  background:rgba(5,8,16,.92);backdrop-filter:blur(10px);
+  transform:translate(-50%,-50%);opacity:0;transition:opacity .12s;
+  text-shadow:0 0 12px currentColor;box-shadow:0 0 18px rgba(0,0,0,.5);}
+#loading{position:fixed;inset:0;z-index:9999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+#loading h2{font-size:22px;letter-spacing:6px;color:var(--cyan);
+  text-shadow:0 0 24px rgba(0,200,255,.5);}
+#ld-bar{width:240px;height:1px;background:rgba(0,200,255,.1);}
+#ld-fill{height:100%;background:var(--cyan);box-shadow:0 0 8px var(--cyan);width:0;transition:width .4s;}
+#ld-msg{font-size:8px;letter-spacing:3px;color:rgba(0,200,255,.35);}
+#cursor{position:fixed;z-index:9998;pointer-events:none;
+  width:28px;height:28px;margin:-14px 0 0 -14px;opacity:0;transition:opacity .15s;}
+/* 반응 진행 상태 바 */
+#react-hint{position:absolute;bottom:160px;left:50%;transform:translateX(-50%);
+  font-size:10px;letter-spacing:3px;color:rgba(6,255,165,.6);
+  opacity:0;transition:opacity .3s;text-align:center;}
+#react-hint.show{opacity:1;}
+</style>
+</head>
+<body>
+<div id="loading">
+  <h2>⚗ ELEMENT LAB</h2>
+  <div id="ld-bar"><div id="ld-fill"></div></div>
+  <div id="ld-msg">LOADING...</div>
+</div>
+
+<video id="webcam" autoplay playsinline muted></video>
+<canvas id="main-cv"></canvas>
+<canvas id="lm-cv"></canvas>
+<canvas id="lm-sm" width="190" height="143"
+  style="position:fixed;bottom:16px;right:16px;z-index:201;transform:scaleX(-1);border-radius:6px;"></canvas>
+<div class="cam-frame"></div>
+<div class="cam-lbl">HAND CAM</div>
+
+<div id="drag-ghost">H</div>
+<div id="drag-ghost2">O</div>
+
+<div id="cursor">
+  <svg viewBox="0 0 28 28" fill="none">
+    <circle cx="14" cy="14" r="10" stroke="#00c8ff" stroke-width="1.5" opacity=".9"/>
+    <circle cx="14" cy="14" r="3" fill="#00c8ff"/>
+    <line x1="14" y1="0" x2="14" y2="8" stroke="#00c8ff" stroke-width="1" opacity=".5"/>
+    <line x1="14" y1="20" x2="14" y2="28" stroke="#00c8ff" stroke-width="1" opacity=".5"/>
+    <line x1="0" y1="14" x2="8" y2="14" stroke="#00c8ff" stroke-width="1" opacity=".5"/>
+    <line x1="20" y1="14" x2="28" y2="14" stroke="#00c8ff" stroke-width="1" opacity=".5"/>
+  </svg>
+</div>
+
+<div id="hud">
+  <div id="top-bar">
+    <div class="logo">⚗ ELEMENT LAB</div>
+    <div class="stats">
+      <div class="stat"><span class="stat-v" id="sv-combo">0</span><div class="stat-l">결합</div></div>
+      <div class="stat"><span class="stat-v" id="sv-disc">0</span><div class="stat-l">발견</div></div>
+    </div>
+    <div id="gest-badge">— STANDBY</div>
+  </div>
+
+  <div id="reactor">
+    <div class="r-ring"></div><div class="r-ring"></div><div class="r-ring"></div>
+    <div id="reactor-label">REACTION ZONE<br><br>🤌 집어서 여기에<br>드롭하세요</div>
+  </div>
+  <div id="reactor-slots"></div>
+
+  <div id="result-pop">
+    <div id="res-formula"></div>
+    <div id="res-bar"></div>
+    <div id="res-name"></div>
+    <div id="res-desc"></div>
+  </div>
+
+  <div id="info-panel">
+    <div id="info-sym">—</div>
+    <div id="info-name-el"></div>
+    <div id="info-num"></div>
+    <div class="info-div"></div>
+    <div id="info-prop"></div>
+  </div>
+
+  <div id="gg">
+    <div class="ggi" id="gg-point">☝️ 검지 — 원소 정보</div>
+    <div class="ggi" id="gg-pinch">🤌 핀치 — 원소 집기</div>
+    <div class="ggi" id="gg-open">✋ 오픈 — 반응로에 드롭</div>
+    <div class="ggi" id="gg-fist">✊ 주먹 — 전체 초기화</div>
+    <div class="ggi" style="margin-top:4px;color:rgba(6,255,165,.35);">🙌 양손 동시 드래그 가능</div>
+  </div>
+
+  <div id="react-hint">✋ 손을 펴서 반응로에 드롭!</div>
+
+  <div id="elem-grid">
+    <div class="grid-row" id="row-0"></div>
+    <div class="grid-row" id="row-1"></div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script>
+'use strict';
+function ld(p,m){document.getElementById('ld-fill').style.width=p+'%';document.getElementById('ld-msg').textContent=m;}
+
+// ══ 원소 데이터 ══════════════════════════════════════════
+const ELEM={
+  H: {name:'수소',  en:'Hydrogen',  num:1,  mass:'1.008', color:'#00c8ff',desc:'가장 가벼운 원소. 가연성 강함.',   props:'기체 | 원자량 1.008 | 가연성★★★'},
+  O: {name:'산소',  en:'Oxygen',    num:8,  mass:'15.99', color:'#4fc3f7',desc:'생명 필수. 연소 반응 지원.',       props:'기체 | 원자량 15.99 | 산화력★★★'},
+  C: {name:'탄소',  en:'Carbon',    num:6,  mass:'12.01', color:'#90a4ae',desc:'생명체 기반. 다이아~흑연.',        props:'고체 | 원자량 12.01 | 결합력★★★'},
+  N: {name:'질소',  en:'Nitrogen',  num:7,  mass:'14.01', color:'#ce93d8',desc:'대기의 78%. 비료 핵심.',           props:'기체 | 원자량 14.01 | 안정성★★★'},
+  S: {name:'황',    en:'Sulfur',    num:16, mass:'32.06', color:'#fff176',desc:'화산 지역. 고무 가황.',            props:'고체 | 원자량 32.06 | 냄새★★★'},
+  Na:{name:'나트륨',en:'Sodium',    num:11, mass:'22.99', color:'#ffd166',desc:'물과 격렬 반응. 소금 구성.',       props:'고체 | 원자량 22.99 | 반응성★★★'},
+  Cl:{name:'염소',  en:'Chlorine',  num:17, mass:'35.45', color:'#06ffa5',desc:'소독제 원료. 독성 기체.',          props:'기체 | 원자량 35.45 | 독성★★☆'},
+  Fe:{name:'철',    en:'Iron',      num:26, mass:'55.85', color:'#ef9a9a',desc:'가장 많이 쓰이는 금속.',           props:'고체 | 원자량 55.85 | 자성★★★'},
+  Cu:{name:'구리',  en:'Copper',    num:29, mass:'63.55', color:'#ffab91',desc:'전기 전도성 우수.',               props:'고체 | 원자량 63.55 | 전도성★★★'},
+  Au:{name:'금',    en:'Gold',      num:79, mass:'196.97',color:'#ffd700',desc:'부식 없는 귀금속.',               props:'고체 | 원자량 196.97 | 안정성★★★'},
+  He:{name:'헬륨',  en:'Helium',    num:2,  mass:'4.003', color:'#ff80ab',desc:'비활성. 풍선 가스.',              props:'기체 | 원자량 4.003 | 반응성없음'},
+  Ne:{name:'네온',  en:'Neon',      num:10, mass:'20.18', color:'#ff6b6b',desc:'붉은빛 비활성. 네온사인.',        props:'기체 | 원자량 20.18 | 반응성없음'},
+  Mg:{name:'마그네슘',en:'Magnesium',num:12,mass:'24.31', color:'#e0e0e0',desc:'연소 시 강한 흰빛.',              props:'고체 | 원자량 24.31 | 가연성★★☆'},
+  Ca:{name:'칼슘',  en:'Calcium',   num:20, mass:'40.08', color:'#ffe082',desc:'뼈·이의 주성분.',                props:'고체 | 원자량 40.08 | 생체필수★★★'},
+  P: {name:'인',    en:'Phosphorus',num:15, mass:'30.97', color:'#ff8a65',desc:'성냥 원료. DNA 핵심.',            props:'고체 | 원자량 30.97 | 반응성★★★'},
+  K: {name:'칼륨',  en:'Potassium', num:19, mass:'39.10', color:'#f48fb1',desc:'신경 신호 필수.',                props:'고체 | 원자량 39.10 | 반응성★★★'},
+};
+const ROWS=[
+  ['H','O','C','N','S','Cl','P','He'],
+  ['Na','Fe','Cu','Au','Mg','Ca','K','Ne'],
+];
+const ALL_SYMS=[...ROWS[0],...ROWS[1]];
+
+// ══ 결합 레시피 ══════════════════════════════════════════
+const RECIPES=[
+  // 2원소
+  {set:['H','O'],  f:'H₂O',    n:'물',         c:'#4fc3f7',e:'water',  w:true, d:'수소+산소. 생명의 근원!'},
+  {set:['Na','Cl'],f:'NaCl',   n:'소금',       c:'#ffe082',e:'crystal',w:true, d:'나트륨+염소. 기본 조미료.'},
+  {set:['H','Cl'], f:'HCl',    n:'염산',       c:'#06ffa5',e:'acid',   w:true, d:'수소+염소. 강산. 금속을 녹임.'},
+  {set:['C','O'],  f:'CO₂',    n:'이산화탄소', c:'#90a4ae',e:'gas',    w:true, d:'탄소+산소. 온실효과의 주범.'},
+  {set:['N','H'],  f:'NH₃',    n:'암모니아',   c:'#ce93d8',e:'gas',    w:true, d:'질소+수소. 비료 원료.'},
+  {set:['Fe','O'], f:'Fe₂O₃', n:'산화철(녹)', c:'#ef9a9a',e:'rust',   w:true, d:'철+산소. 붉은 녹.'},
+  {set:['Cu','O'], f:'CuO',    n:'산화구리',   c:'#ffab91',e:'oxidize',w:true, d:'구리+산소. 청록 산화층.'},
+  {set:['Mg','O'], f:'MgO',    n:'산화마그네슘',c:'#e0e0e0',e:'flash', w:true, d:'마그네슘+산소. 연소 시 섬광!'},
+  {set:['Ca','O'], f:'CaO',    n:'생석회',     c:'#ffe082',e:'heat',   w:true, d:'칼슘+산소. 시멘트 원료.'},
+  {set:['H','S'],  f:'H₂S',   n:'황화수소',   c:'#fff176',e:'toxic',  w:true, d:'수소+황. 썩은 달걀 냄새.'},
+  {set:['S','O'],  f:'SO₂',   n:'이산화황',   c:'#fff176',e:'gas',    w:true, d:'황+산소. 산성비 원인.'},
+  {set:['Na','K'], f:'💥폭발!',n:'격렬반응',   c:'#ff6b6b',e:'bigbang',w:true, d:'두 알칼리 금속 충돌!'},
+  {set:['He','O'], f:'❌',     n:'반응없음',   c:'#555',   e:'shield', w:false,d:'헬륨은 비활성. 결합 불가.'},
+  {set:['Ne','O'], f:'❌',     n:'반응없음',   c:'#555',   e:'shield', w:false,d:'네온은 비활성. 결합 불가.'},
+  {set:['Au','Fe'],f:'❌',     n:'합금불가',   c:'#555',   e:'repel',  w:false,d:'금과 철은 자연 합금 불가.'},
+  // 3원소
+  {set:['H','H','O'],  f:'H₂O',     n:'물',           c:'#4fc3f7',e:'water',  w:true, d:'수소 2개+산소. 정확한 물 분자!'},
+  {set:['C','O','O'],  f:'CO₂',     n:'이산화탄소',   c:'#90a4ae',e:'gas',    w:true, d:'탄소+산소 2개. 완전연소 산물.'},
+  {set:['N','H','H'],  f:'NH₃',     n:'암모니아',     c:'#ce93d8',e:'gas',    w:true, d:'질소+수소 2개.'},
+  {set:['Na','O','H'], f:'NaOH',    n:'가성소다',     c:'#ffd166',e:'spark',  w:true, d:'나트륨+산소+수소. 강알칼리!'},
+  {set:['Ca','C','O'], f:'CaCO₃',   n:'탄산칼슘',     c:'#ffe082',e:'crystal',w:true, d:'칼슘+탄소+산소. 대리석!'},
+  {set:['Fe','S','O'], f:'FeSO₄',   n:'황산철',       c:'#ef9a9a',e:'rust',   w:true, d:'철+황+산소. 녹색 결정.'},
+  {set:['Mg','O','H'], f:'Mg(OH)₂', n:'수산화마그네슘',c:'#e0e0e0',e:'flash', w:true, d:'마그네슘+산소+수소. 제산제!'},
+  {set:['N','O','O'],  f:'NO₂',     n:'이산화질소',   c:'#ce93d8',e:'toxic',  w:true, d:'질소+산소 2개. 갈색 독성.'},
+  {set:['H','S','O'],  f:'H₂SO₃',  n:'아황산',       c:'#fff176',e:'acid',   w:true, d:'수소+황+산소. 약한 산성.'},
+  {set:['K','O','H'],  f:'KOH',     n:'수산화칼륨',   c:'#f48fb1',e:'spark',  w:true, d:'칼륨+산소+수소. 강알칼리.'},
+];
+
+function findRx(elems){
+  const key=[...elems].sort().join(',');
+  for(const r of RECIPES)
+    if([...r.set].sort().join(',')=== key)return r;
+  return null;
+}
+
+// ══ 캔버스 ══════════════════════════════════════════════
+const mainCv=document.getElementById('main-cv');
+const lmCv=document.getElementById('lm-cv');
+const smCv=document.getElementById('lm-sm');
+const mCtx=mainCv.getContext('2d');
+const lCtx=lmCv.getContext('2d');
+const sCtx=smCv.getContext('2d');
+function resize(){mainCv.width=lmCv.width=innerWidth;mainCv.height=lmCv.height=innerHeight;}
+resize();window.addEventListener('resize',resize);
+
+// ══ 사운드 ══════════════════════════════════════════════
+let aCtx=null;
+function initAudio(){if(aCtx)return;aCtx=new(window.AudioContext||window.webkitAudioContext)();}
+function beep(f,d,v=0.1,t='sine'){
+  if(!aCtx)return;const now=aCtx.currentTime;
+  const o=aCtx.createOscillator(),g=aCtx.createGain();
+  o.type=t;o.frequency.value=f;
+  g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(v,now+.03);
+  g.gain.exponentialRampToValueAtTime(.001,now+d);
+  o.connect(g);g.connect(aCtx.destination);o.start(now);o.stop(now+d+.05);
+}
+function playGrab(){beep(700,.12,.08);}
+function playDrop(){beep(400,.08,.06);setTimeout(()=>beep(650,.12,.08),70);}
+function playReact(win){
+  if(win)[523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.4,.15),i*80));
+  else beep(100,.4,.2,'sawtooth');
+}
+function playHov(){beep(500+Math.random()*250,.18,.04);}
+
+// ══ 파티클 ══════════════════════════════════════════════
+let particles=[];
+function spawnFX(x,y,type,color){
+  const C=color||'#00c8ff';
+  const add=(vx,vy,sz,col,grav=.1,dec=.014,t='dot')=>
+    particles.push({x,y,vx,vy,size:sz,color:col,life:1,decay:dec,gravity:grav,type:t});
+  if(type==='water')for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2,s=2+Math.random()*5;add(Math.cos(a)*s,Math.sin(a)*s-2,3+Math.random()*5,'#4fc3f7',.1,.012,'bubble');}
+  else if(type==='crystal')for(let i=0;i<50;i++){const a=(i/50)*Math.PI*2,s=1+Math.random()*5;add(Math.cos(a)*s,Math.sin(a)*s,3+Math.random()*4,'#ffe082',.05,.009,'crystal');}
+  else if(type==='flash')for(let i=0;i<60;i++){const a=Math.random()*Math.PI*2,s=3+Math.random()*8;add(Math.cos(a)*s,Math.sin(a)*s,2+Math.random()*4,'#fff',.03,.02,'dot');}
+  else if(type==='acid')for(let i=0;i<35;i++)add((Math.random()-.5)*6,-Math.random()*5,4+Math.random()*7,'#06ffa5',.08,.012,'drop');
+  else if(type==='gas')for(let i=0;i<28;i++)add((Math.random()-.5)*2,-1-Math.random()*3,8+Math.random()*14,C,-.02,.008,'cloud');
+  else if(type==='rust')for(let i=0;i<50;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*4;add(Math.cos(a)*s,Math.sin(a)*s,3+Math.random()*4,['#ef9a9a','#b71c1c','#ff7043'][~~(Math.random()*3)],.1,.01,'dot');}
+  else if(type==='bigbang')for(let i=0;i<100;i++){const a=Math.random()*Math.PI*2,s=3+Math.random()*12;add(Math.cos(a)*s,Math.sin(a)*s,2+Math.random()*6,['#ff6b6b','#ffd166','#fff','#ff8a65'][~~(Math.random()*4)],.08,.01,'dot');}
+  else if(type==='shield')for(let i=0;i<24;i++){const a=(i/24)*Math.PI*2;add(Math.cos(a)*2,Math.sin(a)*2,4,'#80deea',0,.02,'dot');}
+  else if(type==='repel')for(let i=0;i<20;i++){const a=(i/20)*Math.PI*2;add(Math.cos(a)*4,Math.sin(a)*4,4,'#ffd700',0,.025,'dot');}
+  else if(type==='oxidize')for(let i=0;i<40;i++){const a=Math.random()*Math.PI*2;add(Math.cos(a)*3,Math.sin(a)*3,4+Math.random()*5,'#4db6ac',.08,.012,'dot');}
+  else if(type==='heat')for(let i=0;i<40;i++)add((Math.random()-.5)*3,-1-Math.random()*4,6+Math.random()*12,['#ff6b6b','#ff8a65','#ffd166'][~~(Math.random()*3)],-.05,.01,'cloud');
+  else if(type==='toxic')for(let i=0;i<30;i++)add((Math.random()-.5)*3,-Math.random()*4,6+Math.random()*10,'#c8e6c9',-.03,.009,'cloud');
+  else if(type==='spark')for(let i=0;i<50;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*7;add(Math.cos(a)*s,Math.sin(a)*s-1,2+Math.random()*4,C,.1,.018,'dot');}
+  else for(let i=0;i<30;i++){const a=Math.random()*Math.PI*2,s=1+Math.random()*4;add(Math.cos(a)*s,Math.sin(a)*s,3,C,.05,.015,'dot');}
+}
+function drawParticles(){
+  particles=particles.filter(p=>{
+    p.x+=p.vx;p.y+=p.vy;p.vy+=p.gravity;p.vx*=.97;p.life-=p.decay;
+    if(p.life<=0)return false;
+    mCtx.save();mCtx.globalAlpha=p.life*.85;
+    if(p.type==='cloud'){const g=mCtx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.size*p.life);g.addColorStop(0,p.color+'cc');g.addColorStop(1,p.color+'00');mCtx.fillStyle=g;mCtx.beginPath();mCtx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);mCtx.fill();}
+    else if(p.type==='bubble'){mCtx.strokeStyle=p.color;mCtx.lineWidth=1.5;mCtx.shadowColor=p.color;mCtx.shadowBlur=6;mCtx.beginPath();mCtx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);mCtx.stroke();}
+    else if(p.type==='crystal'){mCtx.fillStyle=p.color;mCtx.shadowColor=p.color;mCtx.shadowBlur=8;mCtx.beginPath();mCtx.moveTo(p.x,p.y-p.size*p.life);mCtx.lineTo(p.x+p.size*p.life*.6,p.y+p.size*p.life*.5);mCtx.lineTo(p.x-p.size*p.life*.6,p.y+p.size*p.life*.5);mCtx.closePath();mCtx.fill();}
+    else{mCtx.fillStyle=p.color;mCtx.shadowColor=p.color;mCtx.shadowBlur=10;mCtx.beginPath();mCtx.arc(p.x,p.y,p.size*p.life,0,Math.PI*2);mCtx.fill();}
+    mCtx.restore();return true;
+  });
+}
+
+// ══ 그리드 빌드 ══════════════════════════════════════════
+function buildGrid(){
+  ROWS.forEach((row,ri)=>{
+    const rowEl=document.getElementById(`row-${ri}`);
+    row.forEach(sym=>{
+      const e=ELEM[sym];if(!e)return;
+      const d=document.createElement('div');
+      d.className='ecard';d.id=`ec-${sym}`;
+      d.style.setProperty('--ec',e.color);
+      d.innerHTML=`<span class="enum">${e.num}</span>
+        <span class="esym" style="color:${e.color};text-shadow:0 0 10px ${e.color}88">${sym}</span>
+        <span class="ename">${e.name}</span><span class="emass">${e.mass}</span>`;
+      rowEl.appendChild(d);
+    });
+  });
+}
+buildGrid();
+
+// ══ 반응로 ══════════════════════════════════════════════
+function getRC(){
+  const r=document.getElementById('reactor').getBoundingClientRect();
+  return{x:r.left+r.width/2,y:r.top+r.height/2,r:r.width/2};
+}
+function inReactor(px,py){const c=getRC();return Math.hypot(px-c.x,py-c.y)<c.r*1.15;}
+function getElemAt(x,y){
+  for(const sym of ALL_SYMS){
+    const el=document.getElementById(`ec-${sym}`);if(!el)continue;
+    const r=el.getBoundingClientRect();
+    if(x>=r.left-8&&x<=r.right+8&&y>=r.top-8&&y<=r.bottom+8)return sym;
+  }return null;
+}
+
+// ══ 게임 상태 ════════════════════════════════════════════
+let reactorElems=[];   // 반응로에 있는 원소
+let reacting=false;
+let comboCount=0;
+const discovered=new Set();
+let resultTimer=null;
+let lastHov=null;
+// 각 손의 드래그 상태
+const drag=[null,null]; // {sym}
+const prevGest=['NONE','NONE'];
+
+// ══ UI 함수 ══════════════════════════════════════════════
+function updateReactorUI(){
+  const slots=document.getElementById('reactor-slots');
+  const rx=document.getElementById('reactor');
+  const lbl=document.getElementById('reactor-label');
+  const hint=document.getElementById('react-hint');
+  slots.innerHTML='';
+  if(!reactorElems.length){
+    rx.classList.remove('active','ready');
+    lbl.style.display='';hint.classList.remove('show');return;
+  }
+  lbl.style.display='none';
+  rx.classList.add('active');
+  if(reactorElems.length>=2){rx.classList.add('ready');hint.classList.add('show');}
+  else{rx.classList.remove('ready');hint.classList.remove('show');}
+  reactorElems.forEach((sym,i)=>{
+    if(i>0){const pl=document.createElement('div');pl.className='slot-plus';pl.textContent='+';slots.appendChild(pl);}
+    const b=document.createElement('div');b.className='slot-badge';
+    const col=ELEM[sym]?.color||'#00c8ff';
+    b.style.color=col;b.style.borderColor=col;b.style.boxShadow=`0 0 12px ${col}55`;
+    b.textContent=sym;slots.appendChild(b);
+  });
+}
+
+function showResult(rx){
+  const pop=document.getElementById('result-pop');
+  const fEl=document.getElementById('res-formula');
+  fEl.textContent=rx.f||rx.formula;
+  fEl.style.textShadow=`0 0 20px ${rx.c||rx.color},0 0 40px ${rx.c||rx.color}`;
+  fEl.style.color='#fff';
+  const name=rx.n||rx.name;
+  const color=rx.c||rx.color;
+  const desc=rx.d||rx.desc;
+  document.getElementById('res-name').textContent=name;
+  document.getElementById('res-name').style.color=color;
+  document.getElementById('res-bar').style.background=
+    `linear-gradient(to right,transparent,${color},transparent)`;
+  document.getElementById('res-desc').textContent=desc;
+  pop.classList.add('show');
+  clearTimeout(resultTimer);
+  resultTimer=setTimeout(()=>pop.classList.remove('show'),2800);
+}
+
+function showInfo(sym){
+  const panel=document.getElementById('info-panel');
+  if(!sym){panel.classList.remove('show');return;}
+  const e=ELEM[sym];if(!e)return;
+  document.getElementById('info-sym').textContent=sym;
+  document.getElementById('info-sym').style.color=e.color;
+  document.getElementById('info-sym').style.textShadow=`0 0 14px ${e.color}77`;
+  document.getElementById('info-name-el').textContent=`${e.name} (${e.en})`;
+  document.getElementById('info-num').textContent=`원자번호 ${e.num} · 원자량 ${e.mass}`;
+  document.getElementById('info-prop').innerHTML=`<span style="color:#e8edf5">${e.props}</span><br><br>${e.desc}`;
+  panel.classList.add('show');
+}
+
+function tryReact(){
+  if(reactorElems.length<2||reacting)return;
+  reacting=true;
+  const rx=findRx(reactorElems);
+  const c=getRC();
+  if(rx){
+    playReact(rx.w||rx.win);
+    spawnFX(c.x,c.y,rx.e||rx.effect,rx.c||rx.color);
+    showResult(rx);
+    if(rx.w||rx.win){
+      comboCount++;document.getElementById('sv-combo').textContent=comboCount;
+      const key=rx.f||rx.formula;
+      if(!discovered.has(key)){discovered.add(key);document.getElementById('sv-disc').textContent=discovered.size;}
+    }
+  } else {
+    playReact(false);spawnFX(c.x,c.y,'repel','#555');
+    showResult({f:'?',n:'반응없음',c:'#555',d:`[${reactorElems.join('+')}] 조합은 반응하지 않습니다.`});
+  }
+  // 반응 후 카드 in-reactor 해제
+  reactorElems.forEach(sym=>document.getElementById(`ec-${sym}`)?.classList.remove('in-reactor'));
+  setTimeout(()=>{reactorElems=[];updateReactorUI();reacting=false;},2200);
+}
+
+function resetAll(){
+  drag[0]=drag[1]=null;
+  reactorElems.forEach(sym=>document.getElementById(`ec-${sym}`)?.classList.remove('in-reactor'));
+  reactorElems=[];reacting=false;
+  ALL_SYMS.forEach(s=>document.getElementById(`ec-${s}`)?.classList.remove('dragging','in-reactor','hov'));
+  ['drag-ghost','drag-ghost2'].forEach(id=>document.getElementById(id).style.opacity='0');
+  updateReactorUI();
+  document.getElementById('result-pop').classList.remove('show');
+  document.getElementById('react-hint').classList.remove('show');
+}
+
+// ══ 제스처 ══════════════════════════════════════════════
+function fingerStates(lm){
+  const t=[8,12,16,20],p=[6,10,14,18],m=[5,9,13,17];
+  return t.map((ti,i)=>lm[ti].y<lm[p[i]].y-.025&&lm[p[i]].y<lm[m[i]].y+.04);
+}
+function classify(lm){
+  const pd=Math.hypot(lm[4].x-lm[8].x,lm[4].y-lm[8].y);
+  if(pd<.06)return'PINCH';
+  const f=fingerStates(lm),n=f.filter(Boolean).length;
+  if(n===0)return'FIST';
+  if(f[0]&&!f[1]&&!f[2]&&!f[3])return'POINT';
+  if(n>=3)return'OPEN';
+  return'NEUTRAL';
+}
+function scXY(lm,i){
+  const PAD=0.08;
+  return{
+    x:Math.max(0,Math.min(1,(lm[i].x-PAD)/(1-PAD*2)))*innerWidth,
+    y:Math.max(0,Math.min(1,(lm[i].y-PAD)/(1-PAD*2)))*innerHeight,
+  };
+}
+
+// ══ 손 상태 ══════════════════════════════════════════════
+let hands=[];
+
+// ══ 렌더 루프 ════════════════════════════════════════════
+const SC=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+  [0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],
+  [0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+const TIPS=[4,8,12,16,20];
+const HCOLS=['#00c8ff','#ffd166'];
+const GHOST_IDS=['drag-ghost','drag-ghost2'];
+
+let frameN=0;
+function render(){
+  requestAnimationFrame(render);frameN++;
+  const W=innerWidth,H=innerHeight;
+  mCtx.clearRect(0,0,W,H);lCtx.clearRect(0,0,W,H);sCtx.clearRect(0,0,190,143);
+  drawParticles();
+  if(!hands.length){document.getElementById('cursor').style.opacity='0';return;}
+
+  // 반응로 준비 글로우
+  if(reactorElems.length>=2&&!reacting){
+    const c=getRC();
+    mCtx.save();
+    const gr=mCtx.createRadialGradient(c.x,c.y,0,c.x,c.y,c.r);
+    gr.addColorStop(0,'rgba(6,255,165,.1)');gr.addColorStop(1,'rgba(6,255,165,0)');
+    mCtx.fillStyle=gr;mCtx.beginPath();mCtx.arc(c.x,c.y,c.r,0,Math.PI*2);mCtx.fill();
+    mCtx.restore();
+  }
+
+  hands.forEach((h,hi)=>{
+    const lm=h.lm,gest=h.gest;
+    const col=HCOLS[hi]||'#00c8ff';
+    const idx=scXY(lm,8);
+
+    // 전체화면 스켈레톤
+    lCtx.strokeStyle=col+'66';lCtx.lineWidth=1;
+    SC.forEach(([a,b])=>{lCtx.beginPath();lCtx.moveTo(lm[a].x*W,lm[a].y*H);lCtx.lineTo(lm[b].x*W,lm[b].y*H);lCtx.stroke();});
+    lm.forEach((_,i)=>{const t=TIPS.includes(i);lCtx.beginPath();lCtx.arc(lm[i].x*W,lm[i].y*H,t?4:2,0,Math.PI*2);lCtx.fillStyle=t?col:'rgba(255,255,255,.3)';lCtx.fill();});
+
+    // 미니캠 스켈레톤
+    sCtx.strokeStyle=col+'66';sCtx.lineWidth=1;
+    SC.forEach(([a,b])=>{sCtx.beginPath();sCtx.moveTo(lm[a].x*190,lm[a].y*143);sCtx.lineTo(lm[b].x*190,lm[b].y*143);sCtx.stroke();});
+    lm.forEach((_,i)=>{sCtx.beginPath();sCtx.arc(lm[i].x*190,lm[i].y*143,TIPS.includes(i)?3:1.5,0,Math.PI*2);sCtx.fillStyle=TIPS.includes(i)?col:'rgba(255,255,255,.25)';sCtx.fill();});
+
+    // 검지 글로우
+    lCtx.save();
+    const gr=lCtx.createRadialGradient(lm[8].x*W,lm[8].y*H,0,lm[8].x*W,lm[8].y*H,22);
+    gr.addColorStop(0,col+'55');gr.addColorStop(1,col+'00');
+    lCtx.fillStyle=gr;lCtx.beginPath();lCtx.arc(lm[8].x*W,lm[8].y*H,22,0,Math.PI*2);lCtx.fill();
+    lCtx.restore();
+
+    // ── 드래그 고스트 & 연결선 ──────────────────
+    if(drag[hi]){
+      const sym=drag[hi].sym;
+      const e=ELEM[sym];
+      const ghost=document.getElementById(GHOST_IDS[hi]);
+      ghost.textContent=sym;
+      ghost.style.color=e?.color||col;
+      ghost.style.borderColor=e?.color||col;
+      ghost.style.boxShadow=`0 0 18px ${e?.color||col}66`;
+      ghost.style.left=idx.x+'px';
+      ghost.style.top=idx.y+'px';
+      ghost.style.opacity='1';
+
+      // 반응로까지 연결선
+      const c=getRC();
+      lCtx.save();
+      lCtx.strokeStyle=(e?.color||col)+'44';lCtx.lineWidth=1.5;
+      lCtx.setLineDash([5,5]);
+      lCtx.beginPath();lCtx.moveTo(lm[8].x*W,lm[8].y*H);lCtx.lineTo(c.x,c.y);
+      lCtx.stroke();lCtx.setLineDash([]);lCtx.restore();
+
+      // 반응로 위 강조
+      if(inReactor(idx.x,idx.y)){
+        mCtx.save();
+        const c2=getRC();
+        mCtx.strokeStyle=e?.color||col;mCtx.lineWidth=2.5;
+        mCtx.shadowColor=e?.color||col;mCtx.shadowBlur=22;
+        mCtx.beginPath();mCtx.arc(c2.x,c2.y,c2.r*.82,0,Math.PI*2);mCtx.stroke();
+        mCtx.restore();
+      }
+    }
+
+    // ── 제스처 액션 ────────────────────────────
+    const pg=prevGest[hi];
+
+    // POINT: hover & 정보 (첫 번째 손만)
+    if(gest==='POINT'&&hi===0&&!drag[0]){
+      const hov=getElemAt(idx.x,idx.y);
+      ALL_SYMS.forEach(s=>document.getElementById(`ec-${s}`)?.classList.remove('hov'));
+      if(hov)document.getElementById(`ec-${hov}`)?.classList.add('hov');
+      if(hov!==lastHov){lastHov=hov;showInfo(hov);if(hov){initAudio();playHov();}}
+    }
+
+    // PINCH 시작: 원소 집기
+    if(gest==='PINCH'&&pg!=='PINCH'&&!drag[hi]&&!reacting){
+      const hov=getElemAt(idx.x,idx.y);
+      if(hov&&!reactorElems.includes(hov)){ // 이미 반응로에 있는 원소는 제외
+        drag[hi]={sym:hov};
+        document.getElementById(`ec-${hov}`)?.classList.add('dragging');
+        initAudio();playGrab();
+        document.getElementById('gest-badge').textContent='🤌 드래그 중...';
+        document.getElementById('gest-badge').classList.add('on');
+      }
+    }
+
+    // PINCH 해제: 드롭
+    if(gest!=='PINCH'&&pg==='PINCH'&&drag[hi]){
+      const sym=drag[hi].sym;
+      document.getElementById(`ec-${sym}`)?.classList.remove('dragging');
+      document.getElementById(GHOST_IDS[hi]).style.opacity='0';
+
+      if(inReactor(idx.x,idx.y)&&!reacting&&reactorElems.length<3){
+        // 반응로에 드롭!
+        reactorElems.push(sym);
+        document.getElementById(`ec-${sym}`)?.classList.add('in-reactor');
+        updateReactorUI();
+        initAudio();playDrop();
+        spawnFX(idx.x,idx.y,'bubble',ELEM[sym]?.color);
+
+        // 3개가 모이면 자동 반응
+        if(reactorElems.length>=3){setTimeout(tryReact,350);}
+      }
+      drag[hi]=null;
+    }
+
+    // OPEN: 반응로에 2개 이상이면 반응 시작
+    if(gest==='OPEN'&&pg!=='OPEN'&&!drag[hi]&&reactorElems.length>=2&&!reacting){
+      setTimeout(tryReact,200);
+    }
+
+    // FIST: 전체 초기화
+    if(gest==='FIST'&&pg!=='FIST')resetAll();
+
+    prevGest[hi]=gest;
+  });
+
+  // 커서 (첫 번째 손)
+  const h0=hands[0];
+  const ix=scXY(h0.lm,8);
+  const cur=document.getElementById('cursor');
+  cur.style.opacity='1';cur.style.left=ix.x+'px';cur.style.top=ix.y+'px';
+
+  // HUD 배지
+  const gN={POINT:'☝️ POINT',PINCH:'🤌 PINCH',OPEN:'✋ OPEN',FIST:'✊ FIST',NEUTRAL:'STANDBY',NONE:'—'};
+  const gb=document.getElementById('gest-badge');
+  if(!drag[0]&&!drag[1]){
+    gb.textContent=hands.length>=2?`🙌 ${hands.length}HANDS`:gN[h0.gest]||h0.gest;
+    gb.className='gest-badge'+(h0.gest!=='NONE'&&h0.gest!=='NEUTRAL'?' on':'');
+  }
+  ['gg-point','gg-pinch','gg-open','gg-fist'].forEach(id=>document.getElementById(id)?.classList.remove('on'));
+  const gm={POINT:'gg-point',PINCH:'gg-pinch',OPEN:'gg-open',FIST:'gg-fist'};
+  if(gm[h0.gest])document.getElementById(gm[h0.gest])?.classList.add('on');
+}
+requestAnimationFrame(render);
+
+// ══ MediaPipe ════════════════════════════════════════════
+ld(65,'LOADING AI...');
+const vidEl=document.getElementById('webcam');
+const handsMP=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+handsMP.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.75,minTrackingConfidence:.65});
+handsMP.onResults(res=>{
+  initAudio();
+  hands=(res.multiHandLandmarks||[]).map(lm=>({lm,gest:classify(lm)}));
+  if(!hands.length)document.getElementById('cursor').style.opacity='0';
+});
+
+// ══ 카메라 ══════════════════════════════════════════════
+ld(82,'OPENING CAMERA...');
+(async()=>{
+  try{
+    const s=await navigator.mediaDevices.getUserMedia({video:{width:1280,height:720,facingMode:'user'}});
+    vidEl.srcObject=s;
+    new Camera(vidEl,{onFrame:async()=>await handsMP.send({image:vidEl}),width:1280,height:720}).start();
+    ld(100,'READY');
+  }catch(e){console.warn('Camera denied');ld(100,'NO CAMERA');}
+  setTimeout(()=>{
+    const el=document.getElementById('loading');
+    el.style.transition='opacity .8s';el.style.opacity='0';
+    setTimeout(()=>el.remove(),900);
+  },400);
+})();
+</script>
+</body>
+</html>
